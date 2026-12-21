@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "elm-model"
+version = "0.1.0"
+description = "ELM (ExpertLayerModel): Hierarchical 4 -> 16 -> 1 Narrowing Funnel MoE architecture with native GGUF support"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.1",
+    "gguf>=0.14.0",
+    "tokenizers>=0.15.0",
+    "numpy>=1.24.0",
+]
+
+[project.scripts]
+elm = "elm.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["elm*"]

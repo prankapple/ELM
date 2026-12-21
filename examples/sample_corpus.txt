@@ -1,0 +1,37 @@
+ELM (ExpertLayerModel) is a hierarchical Mixture-of-Experts neural language model architecture designed for fine-grained specialization and clean GGUF deployment.
+
+In a standard Mixture-of-Experts layer, a single flat router selects a small fixed set of experts and averages their outputs.
+In ELM (ExpertLayerModel), every Transformer block replaces the flat feed-forward network with a three-stage Hierarchical Expert Funnel.
+
+Stage 1 is Layer 1 coarse routing.
+A learned Layer 1 router inspects each incoming token representation and selects the top four Layer 1 experts.
+Each selected Layer 1 expert transforms the token using a SwiGLU feed-forward network and creates a specialized domain representation.
+
+Stage 2 is Layer 2 hierarchical branching.
+Each of the four selected Layer 1 experts owns its own dedicated Layer 2 sub-router and a specialized pool of child experts.
+Every selected Layer 1 expert examines its refined token representation and chooses four Layer 2 child experts.
+Because four Layer 1 experts each choose four Layer 2 experts, Stage 2 activates exactly sixteen Layer 2 candidate experts per token.
+
+Stage 3 is the progressive narrowing tournament funnel.
+Rather than blindly blending all sixteen expert outputs together, ELM narrows the sixteen candidates step by step until only the single best expert remains.
+By default, the narrowing schedule proceeds from sixteen to eight, from eight to four, from four to two, and finally from two to one single winning expert.
+At each narrowing round, a learned tournament judge evaluates every surviving candidate against the original token context and combines its judgment with the cumulative routing log-score from earlier stages.
+
+To keep ELM easily trainable with standard backpropagation, the final narrowing step applies a straight-through finalist softmax gate.
+During the forward pass, the model emits the exact representation of the single winning expert.
+During the backward pass, smooth gradients flow through the finalist competition back into every narrowing judge, every Layer 2 sub-router, the Layer 1 router, and the winning Layer 1 and Layer 2 SwiGLU experts.
+Switch-style load balancing losses on both Layer 1 and Layer 2 prevent expert collapse, while router z-loss keeps routing logits well conditioned during training.
+
+ELM models are designed from the ground up for GGUF files under the ExpertLayerModel architecture.
+Every dimension of the attention projections, Layer 1 experts, Layer 2 experts, and narrowing judges is aligned to multiples of thirty-two so block quantization formats such as Q8_0 and Q4_0 work natively.
+Each ExpertLayerModel GGUF file embeds the complete architecture hyperparameters, the Byte-Level BPE tokenizer vocabulary and merge table, and all model tensors inside a single portable file.
+
+You can train a fresh ELM model from any plain text corpus or directory of documents using a single command.
+You can inspect the metadata and tensor layout of any ExpertLayerModel GGUF file, export checkpoints into F32, F16, Q8_0, or Q4_0 quantization, fine-tune directly from an existing GGUF file, and generate text while tracing the exact four to sixteen to one narrowing path for every token.
+
+Language modeling with hierarchical experts allows coarse experts in Layer 1 to capture broad patterns such as syntax, reasoning, structure, and topic domains.
+Child experts in Layer 2 then specialize in narrower sub-skills such as punctuation, entity names, numerical patterns, formatting, and logical transitions.
+The narrowing funnel acts like a structured tournament bracket, letting multiple hypotheses compete and pruning weaker candidates round by round until the strongest expert answers for the token.
+
+Modern Transformer backbones combine RMSNorm, Rotary Positional Embeddings (RoPE), and Grouped-Query Attention with KV caching for fast autoregressive decoding.
+By pairing a clean modern Transformer backbone with the ELM 4 -> 16 -> 8 -> 4 -> 2 -> 1 hierarchical narrowing funnel, ExpertLayerModel remains simple to implement, fast to train on consumer GPUs or CPUs, and compact to distribute as self-contained GGUF files.

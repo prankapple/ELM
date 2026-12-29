@@ -41,9 +41,7 @@ Input token x
 
 ### 1. Install (optional editable install)
 ```powershell
-git clone https://github.com/klyce/ELM.git
-cd ELM
-pip install -e . --no-build-isolation --no-deps
+pip install elm-model
 ```
 Or run directly from the repo root using `python -m elm ...`.
 
